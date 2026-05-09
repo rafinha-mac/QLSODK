@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Jogo Mario</title>
+
+<style>
+  body {
+    margin: 0;
+    background: black;
+    overflow: hidden;
+    font-family: Arial;
+  }
+
+  canvas {
+    display: block;
+    margin: auto;
+    border: 2px solid white;
+  }
+
+  #menu {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.9);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+
+  #menu button {
+    padding: 15px 30px;
+    font-size: 20px;
+  }
+
+  #controls {
+    position: absolute;
+    bottom: 20px;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+  }
+
+  #controls button {
+    font-size: 25px;
+    padding: 15px;
+  }
+</style>
+</head>
+
+<body>
+
+<!-- MENU -->
+<div id="menu">
+  <h1>🎮 Mario Game</h1>
+  <button onclick="startGame()">INICIAR</button>
+</div>
+
+<!-- CONTROLES -->
+<div id="controls">
+  <button id="left">⬅️</button>
+  <button id="jump">⬆️</button>
+  <button id="right">➡️</button>
+</div>
+
+<canvas id="game" width="800" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let gameStarted = false;
+
+// 🎮 controles
+let keys = {};
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+// 📱 touch
+function bind(btn, key) {
+  document.getElementById(btn).addEventListener("touchstart", () => keys[key] = true);
+  document.getElementById(btn).addEventListener("touchend", () => keys[key] = false);
+}
+bind("left", "ArrowLeft");
+bind("right", "ArrowRight");
+bind("jump", "ArrowUp");
+
+// ❤️ vida
+let vida = 3;
+
+// 🌍 câmera
+let cameraX = 0;
+
+// 🧍 MARIO (imagem confiável + fallback)
+const mario = new Image();
+mario.src = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png";
+
+// 🧍 jogador
+let player = {
+  x: 100,
+  y: 300,
+  w: 50,
+  h: 60,
+  speed: 5,
+  velY: 0,
+  jumping: false
+};
+
+// 🧟 inimigo
+let enemy = {
+  x: 700,
+  y: 470,
+  w: 30,
+  h: 30,
+  speed: 2,
+  dir: -1
+};
+
+// 🧱 mapa
+let platforms = [
+  {x: 0, y: 500, w: 3000, h: 100},
+  {x: 300, y: 400, w: 120, h: 20},
+  {x: 600, y: 350, w: 120, h: 20},
+  {x: 900, y: 300, w: 120, h: 20},
+];
+
+const gravity = 0.8;
+
+// 💥 colisão
+function colisao(a, b) {
+  return (
+    a.x < b.x + b.w &&
+    a.x + a.w > b.x &&
+    a.y < b.y + b.h &&
+    a.y + a.h > b.y
+  );
+}
+
+// 🚀 iniciar
+function startGame() {
+  document.getElementById("menu").style.display = "none";
+  gameStarted = true;
+  loop();
+}
+
+// 🧱 chão
+function colisaoChao() {
+  player.jumping = true;
+
+  for (let p of platforms) {
+    if (
+      player.x < p.x + p.w &&
+      player.x + player.w > p.x &&
+      player.y + player.h <= p.y + 10 &&
+      player.y + player.h + player.velY >= p.y
+    ) {
+      player.y = p.y - player.h;
+      player.velY = 0;
+      player.jumping = false;
+    }
+  }
+}
+
+// 🔁 loop
+function loop() {
+  if (!gameStarted) return;
+
+  // movimento
+  if (keys["ArrowRight"]) player.x += player.speed;
+  if (keys["ArrowLeft"]) player.x -= player.speed;
+
+  // pulo
+  if (keys["ArrowUp"] && !player.jumping) {
+    player.velY = -12;
+    player.jumping = true;
+  }
+
+  // gravidade
+  player.y += player.velY;
+  player.velY += gravity;
+  colisaoChao();
+
+  // inimigo
+  enemy.x += enemy.speed * enemy.dir;
+  if (enemy.x <= 0 || enemy.x >= 3000) enemy.dir *= -1;
+
+  // colisão dano
+  if (colisao(player, enemy)) {
+    vida -= 1;
+    player.x -= 50;
+
+    if (vida <= 0) {
+      vida = 3;
+      player.x = 100;
+      player.y = 300;
+    }
+  }
+
+  // câmera
+  cameraX = player.x - 400;
+
+  // fundo
+  ctx.fillStyle = "skyblue";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // plataformas
+  ctx.fillStyle = "green";
+  for (let p of platforms) {
+    ctx.fillRect(p.x - cameraX, p.y, p.w, p.h);
+  }
+
+  // inimigo
+  ctx.fillStyle = "purple";
+  ctx.fillRect(enemy.x - cameraX, enemy.y, enemy.w, enemy.h);
+
+  // 🧍 MARIO (imagem + fallback)
+  if (mario.complete && mario.naturalWidth > 0) {
+    ctx.drawImage(
+      mario,
+      player.x - cameraX,
+      player.y,
+      player.w,
+      player.h
+    );
+  } else {
+    ctx.fillStyle = "red";
+    ctx.fillRect(player.x - cameraX, player.y, player.w, player.h);
+  }
+
+  // vida
+  ctx.fillStyle = "black";
+  ctx.font = "20px Arial";
+  ctx.fillText("Vida: " + vida, 20, 30);
+
+  requestAnimationFrame(loop);
+}
+</script>
+
+</body>
+</html>
